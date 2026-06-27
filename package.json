@@ -1,0 +1,34 @@
+{
+  "name": "android-transfer-pro",
+  "version": "1.0.0",
+  "description": "High speed PC to Android file transfer",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "build:dist": "npm run bundle-adb && electron-builder",
+    "bundle-adb": "node scripts/bundle-adb.js",
+    "sign": "node -e \"console.log('See SIGNING.md for signing instructions')\""
+  },
+  "dependencies": {
+    "@devicefarmer/adbkit": "^2.11.3"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1"
+  },
+  "author": "",
+  "build": {
+    "appId": "com.yourcompany.androidtransferpro",
+    "productName": "Android Transfer Pro",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "extraResources": [
+      "resources/adb/**"
+    ]
+  }
+}

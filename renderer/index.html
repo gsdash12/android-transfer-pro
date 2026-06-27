@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
+  <title>Android Transfer Pro</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --bg: #202020; --sidebar-bg: #2b2b2b; --surface: #1e1e1e;
+      --surface-hover: #2d2d2d; --accent: #60cdff; --accent-dark: #0093c9;
+      --text: #fff; --text-secondary: #a0a0a0; --border: #3d3d3d;
+      --success: #6ccb6f; --danger: #ff5454; --radius: 6px;
+    }
+ body {
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+ user-select: none;
+    }
+    /* Title Bar */
+    .title-bar {
+      height: 36px; background: var(--surface); display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; border-bottom: 1px solid var(--border); -webkit-app-region: drag;
+    }
+    .title-bar .app-name { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+    .logo { width: 16px; height: 16px; background: var(--accent); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 900; color: #000; }
+    .window-controls { display: flex; gap: 8px; -webkit-app-region: no-drag; }
+    .win-btn { width: 32px; height: 32px; border: none; background: transparent; color: var(--text); cursor: pointer; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; font-size: 10px; }
+    .win-btn:hover { background: var(--surface-hover); }
+    .win-btn.close:hover { background: var(--danger); color: white; }
+
+    .app-body { display: flex; flex: 1; overflow: hidden; }
+
+    /* Sidebar */
+    .sidebar { width: 230px; background: var(--sidebar-bg); display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+    .nav-section { padding: 12px; }
+    .nav-header { font-size: 11px; text-transform: uppercase; color: var(--text-secondary); padding: 8px 12px; letter-spacing: 0.06em; font-weight: 700; }
+    .nav-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--radius); cursor: pointer; margin-bottom: 2px; font-size: 13px; transition: all 0.15s; }
+    .nav-item:hover { background: var(--surface-hover); }
+    .nav-item.active { background: rgba(96,205,255,0.12); color: var(--accent); }
+    .nav-icon { width: 20px; text-align: center; }
+
+    .connection-status { margin: 12px; padding: 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+    .status-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-secondary); box-shadow: 0 0 8px currentColor; }
+    .status-dot.connected { background: var(--success); color: var(--success); }
+    .status-dot.transferring { background: var(--accent); color: var(--accent); animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+    .device-name { font-size: 13px; font-weight: 600; }
+    .device-info { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+    .speed-info { display: flex; justify-content: space-between; margin-top: 10px; font-size: 11px; }
+    .speed-label { color: var(--text-secondary); }
+    .speed-value { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); }
+    .transfer-progress { height: 4px; background: var(--bg); border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
+    .transfer-progress-bar { height: 100%; background: var(--accent); width: 0%; border-radius: 2px; transition: width 0.3s; }
+
+    /* Main */
+    .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .toolbar { height: 48px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; gap: 8px; }
+    .tool-btn { height: 32px; padding: 0 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: var(--radius); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .tool-btn:hover { background: var(--surface-hover); border-color: var(--text-secondary); }
+    .tool-btn.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+    .tool-btn.primary:hover { background: #7ed8ff; }
+    .search-box { flex: 1; max-width: 240px; height: 32px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 0 10px; color: var(--text); font-size: 12px; outline: none; }
+    .search-box:focus { border-color: var(--accent); }
+    .spacer { flex: 1; }
+
+    /* Panes */
+    .panes { flex: 1; display: flex; overflow: hidden; }
+    .pane { flex: 1; display: flex; flex-direction: column; overflow: hidden; border-right: 1px solid var(--border); }
+    .pane:last-child { border-right: none; }
+    .pane-header { height: 38px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 12px; gap: 8px; font-size: 12px; }
+    .path-bar { flex: 1; height: 28px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); display: flex; align-items: center; padding: 0 8px; gap: 4px; font-size: 12px; color: var(--text-secondary); overflow-x: auto; white-space: nowrap; }
+    .path-segment { color: var(--text); cursor: pointer; }
+    .path-segment:hover { text-decoration: underline; }
+    .pane-action { width: 28px; height: 28px; border: none; background: transparent; color: var(--text-secondary); cursor: pointer; border-radius: var(--radius); display: flex; align-items: center; justify-content: center; }
+    .pane-action:hover { background: var(--surface-hover); color: var(--text); }
+
+    .file-list { flex: 1; overflow-y: auto; padding: 4px 0; }
+    .file-list-header { display: flex; padding: 4px 16px; font-size: 11px; color: var(--text-secondary); border-bottom: 1px solid var(--border); margin-bottom: 4px; }
+    .file-item { display: flex; align-items: center; padding: 6px 16px; gap: 10px; font-size: 12px; cursor: pointer; position: relative; }
+    .file-item:hover { background: var(--surface-hover); }
+    .file-item.selected { background: rgba(96,205,255,0.08); }
+    .file-item.selected::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent); }
+    .col-name { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .col-icon { font-size: 16px; width: 20px; text-align: center; }
+    .col-name span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .col-size { width: 80px; text-align: right; color: var(--text-secondary); }
+    .col-date { width: 130px; text-align: right; color: var(--text-secondary); }
+
+    /* Bottom Panel */
+    .bottom-panel { height: 220px; background: var(--surface); border-top: 1px solid var(--border); display: flex; flex-direction: column; }
+    .bottom-panel.collapsed { height: 32px; overflow: hidden; }
+    .panel-tabs { height: 32px; display: flex; background: var(--sidebar-bg); border-bottom: 1px solid var(--border); }
+    .panel-tab { padding: 0 16px; font-size: 11px; display: flex; align-items: center; cursor: pointer; border-right: 1px solid var(--border); color: var(--text-secondary); }
+    .panel-tab.active { background: var(--surface); color: var(--text); border-bottom: 2px solid var(--accent); }
+    .panel-content { flex: 1; overflow: auto; padding: 12px; }
+    .transfer-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 12px; border-bottom: 1px solid var(--border); }
+    .transfer-icon { font-size: 20px; width: 24px; text-align: center; }
+    .transfer-details { flex: 1; min-width: 0; }
+    .transfer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .transfer-bar-bg { height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; max-width: 400px; }
+    .transfer-bar { height: 100%; border-radius: 2px; transition: width 0.3s; }
+    .transfer-meta { width: 140px; text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .transfer-speed { width: 100px; text-align: right; color: var(--accent); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    /* Empty */
+    .empty-state { padding: 40px; text-align: center; color: var(--text-secondary); font-size: 13px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #555; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #777; }
+
+    .badge { font-size: 10px; padding: 1px 6px; border-radius: 10px; background: var(--accent); color: #000; font-weight: 700; margin-left: 6px; }
+  </style>
+</head>
+<body>
+
+ <!-- Title Bar -->
+  <div class="title-bar">
+    <div class="app-name"><div class="logo">A</div>Android Transfer Pro</div>
+    <div class="window-controls">
+      <button class="win-btn" title="Minimize" onclick="minWindow()">─</button>
+      <button class="win-btn" title="Maximize" onclick="maxWindow()">□</button>
+      <button class="win-btn close" title="Close" onclick="closeWindow()">×</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="nav-section">
+        <div class="connection-status">
+          <div class="status-header">
+            <div class="device-name" id="deviceName">Disconnected</div>
+            <div class="status-dot" id="statusDot"></div>
+          </div>
+          <div class="device-info" id="deviceInfo">Connect via ADB</div>
+          <div class="speed-info" id="speedInfo" style="display:none">
+            <span class="speed-label">Speed</span>
+            <span class="speed-value" id="speedValue">0 MB/s</span>
+          </div>
+          <div class="transfer-progress" id="transferProgressContainer">
+            <div class="transfer-progress-bar" id="transferProgressBar"></div>
+          </div>
+          <button class="tool-btn primary" style="width:100%;margin-top:12px;justify-content:center;" onclick="toggleConnection()" id="connectBtn">
+ Connect Device
+          </button>
+        </div>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-header">Browse</div>
+        <div class="nav-item active"><div class="nav-icon">📂</div> Files</div>
+        <div class="nav-item"><div class="nav-icon">🖼️</div> Photos</div>
+        <div class="nav-item"><div class="nav-icon">🎵</div> Music</div>
+        <div class="nav-item"><div class="nav-icon">🎬</div> Videos</div>
+ </div>
+
+      <div class="nav-section">
+        <div class="nav-header">Tools</div>
+        <div class="nav-item" onclick="showTransfers()">
+          <div class="nav-icon">📥</div> Transfers
+          <span class="badge" id="transferBadge" style="display:none">0</span>
+        </div>
+        <div class="nav-item" onclick="showSettings()">
+          <div class="nav-icon">⚙️</div> Settings
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <div class="toolbar">
+        <button class="tool-btn" onclick="chooseFolder()">📁 Open Folder</button>
+        <button class="tool-btn" onclick="goUpPC()">⬆ Up</button>
+        <button class="tool-btn" onclick="refreshFiles()">🔄 Refresh</button>
+        <div class="spacer"></div>
+        <input type="text" class="search-box" placeholder="Search PC files..." oninput="filterPC(this.value)">
+        <button class="tool-btn primary" onclick="pushToAndroid()" title="Push selected files to Android">⬅ Push to Android</button>
+        <button class="tool-btn primary" onclick="pullFromAndroid()" title="Pull selected Android file to PC">➡ Pull to PC</button>
+      </div>
+
+      <div class="panes">
+        <!-- PC Pane -->
+        <div class="pane">
+          <div class="pane-header">
+            <div class="path-bar" id="pcPathBar"><span class="path-segment">PC</span></div>
+          </div>
+          <div class="file-list-header">
+            <div class="col-name">Name</div>
+            <div class="col-size">Size</div>
+            <div class="col-date">Modified</div>
+          </div>
+          <div class="file-list" id="pcFileList">
+            <div class="empty-state">Click "Open Folder" to browse your PC</div>
+          </div>
+        </div>
+
+        <!-- Android Pane -->
+        <div class="pane">
+          <div class="pane-header">
+            <div class="pane-action" onclick="goUpAndroid()">⬆</div>
+            <div class="path-bar" id="androidPathBar">
+              <span class="path-segment">Android</span><span>/</span><span class="path-segment">sdcard</span>
+            </div>
+          </div>
+          <div class="file-list-header">
+            <div class="col-name">Name</div>
+            <div class="col-size">Size</div>
+            <div class="col-date">Date</div>
+          </div>
+          <div class="file-list" id="androidFileList">
+            <div class="empty-state">Connect a device to browse Android storage</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Panel -->
+      <div class="bottom-panel" id="bottomPanel">
+        <div class="panel-tabs">
+          <div class="panel-tab active" onclick="switchTab(this,'transfers')">Transfers</div>
+          <div class="panel-tab" onclick="switchTab(this,'logs')">Activity Log</div>
+          <div class="spacer"></div>
+          <div class="panel-tab" onclick="togglePanel()">⬇ Collapse</div>
+        </div>
+        <div class="panel-content" id="panelContent">
+          <div id="transfersPanel">
+            <div class="empty-state">No active transfers</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const api = window.electronAPI;
+
+    /* ================= STATE ================= */
+ let pcPath = '';
+    let pcFiles = [];
+    let selectedPC = new Set();
+    let androidDevice = null;
+    let androidPath = '/sdcard';
+    let androidFiles = [];
+    let selectedAndroid = new Set();
+    let activeTransfers = new Map();
+    let progressCleanup = null;
+
+    /* ================= INIT ================= */
+    (async function init() {
+      if (progressCleanup) progressCleanup();
+      progressCleanup = api.onProgress(onTransferProgress);
+
+ // Default to Downloads
+      const downloads = await api.getSpecialPath('downloads');
+      if (downloads) await loadPCFolder(downloads);
+    })();
+
+    /* ================= PC FILE BROWSER ================= */
+    async function chooseFolder() {
+      const folder = await api.selectFolder();
+      if (folder) await loadPCFolder(folder);
+    }
+
+    async function loadPCFolder(folderPath) {
+      if (!folderPath) return;
+      pcPath = folderPath;
+      pcFiles = await api.listFiles(folderPath);
+      selectedPC.clear();
+      renderPCFiles();
+      renderPCPathBar();
+    }
+
+    function renderPCPathBar() {
+      const bar = document.getElementById('pcPathBar');
+      if (!pcPath) { bar.innerHTML = '<span class="path-segment">PC</span>'; return; }
+      const parts = pcPath.split(/[\\\/]/).filter(Boolean);
+      let html = '<span class="path-segment" onclick="goPCRoot()">PC</span>';
+      let acc = '';
+      for (const part of parts) {
+        acc += (acc ? '\\' : '') + part;
+        html += `<span>/</span><span class="path-segment" onclick="jumpPC('${acc.replace(/\\/g,'\\\\')}')">${escapeHtml(part)}</span>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    function goPCRoot() { api.openFolder(pcPath); /* Or just prompt reselect */ chooseFolder(); }
+    function jumpPC(target) { loadPCFolder(target); }
+    async function goUpPC() {
+      if (!pcPath) return;
+      const parent = getParent(pcPath);
+      if (parent) await loadPCFolder(parent);
+    }
+
+    function getParent(absPath) {
+      const clean = absPath.replace(/[\\\/]+$/, '');
+      const idx = Math.max(clean.lastIndexOf('\\'), clean.lastIndexOf('/'));
+      if (idx <= 0) return null;
+      return clean.substring(0, idx);
+    }
+
+    function renderPCFiles() {
+      const el = document.getElementById('pcFileList');
+      if (!pcFiles || pcFiles.length === 0) {
+        el.innerHTML = '<div class="empty-state">Empty folder</div>'; return;
+      }
+      el.innerHTML = pcFiles.map((f, i) => `
+        <div class="file-item ${selectedPC.has(i)?'selected':''}" onclick="selectPC(${i},event)" ondblclick="openPC(${i})">
+          <div class="col-name"><div class="col-icon">${f.icon}</div><span>${escapeHtml(f.name)}</span></div>
+          <div class="col-size">${f.size}</div>
+          <div class="col-date">${f.date}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectPC(index, e) {
+      if (e.ctrlKey || e.metaKey) {
+        selectedPC.has(index) ? selectedPC.delete(index) : selectedPC.add(index);
+      } else {
+        selectedPC.clear();
+        selectedPC.add(index);
+      }
+      renderPCFiles();
+    }
+
+    async function openPC(index) {
+      const item = pcFiles[index];
+      if (!item) return;
+      if (item.type === 'folder') {
+        await loadPCFolder(item.path);
+      } else {
+        api.openFolder(pcPath); // open containing folder in Explorer
+      }
+    }
+
+    function filterPC(q) {
+      if (!q) { renderPCFiles(); return; }
+      const filtered = pcFiles.filter(f => f.name.toLowerCase().includes(q.toLowerCase()));
+      const el = document.getElementById('pcFileList');
+      el.innerHTML = filtered.map(f => `
+        <div class="file-item"><div class="col-name"><div class="col-icon">${f.icon}</div><span>${escapeHtml(f.name)}</span></div><div class="col-size">${f.size}</div><div class="col-date">${f.date}</div></div>
+      `).join('');
+    }
+
+    /* ================= ANDROID BROWSER (ADB) ================= */
+ async function toggleConnection() {
+      if (androidDevice) { disconnect(); return; }
+      connectADB();
+    }
+
+    async function connectADB() {
+      const devices = await api.adbListDevices();
+      if (!devices || devices.length === 0) {
+        alert('No ADB devices detected.\n1. Enable USB Debugging on your Android phone.\n2. Plug it in and allow this PC.\n3. Make sure adb is in your system PATH.');
+        return;
+      }
+      androidDevice = devices[0];
+      updateDeviceUI(true);
+      await loadAndroidFolder('/sdcard');
+    }
+
+    function disconnect() {
+      androidDevice = null;
+      selectedAndroid.clear();
+      updateDeviceUI(false);
+      document.getElementById('androidFileList').innerHTML = '<div class="empty-state">Device disconnected</div>';
+      document.getElementById('androidPathBar').innerHTML = '<span class="path-segment">Android</span>';
+    }
+
+    function updateDeviceUI(connected) {
+      const name = document.getElementById('deviceName');
+      const info = document.getElementById('deviceInfo');
+      const dot = document.getElementById('statusDot');
+      const btn = document.getElementById('connectBtn');
+      const speed = document.getElementById('speedInfo');
+      const prog = document.getElementById('transferProgressContainer');
+
+      if (connected) {
+        name.textContent = androidDevice.id.length > 12 ? androidDevice.id.slice(0,12)+'...' : androidDevice.id;
+        info.textContent = 'ADB USB/WiFi • Ready';
+        dot.className = 'status-dot connected';
+        btn.textContent = 'Disconnect';
+        speed.style.display = 'flex';
+        prog.style.display = 'block';
+      } else {
+        name.textContent = 'Disconnected';
+        info.textContent = 'Connect via ADB';
+        dot.className = 'status-dot';
+        btn.textContent = 'Connect Device';
+        speed.style.display = 'none';
+        prog.style.display = 'none';
+        document.getElementById('speedValue').textContent = '0 MB/s';
+        document.getElementById('transferProgressBar').style.width = '0%';
+      }
+    }
+
+    async function loadAndroidFolder(remotePath) {
+      if (!androidDevice) return;
+      androidPath = remotePath;
+      try {
+        const files = await api.adbShellLs(androidDevice.id, remotePath);
+        androidFiles = files || [];
+        selectedAndroid.clear();
+        renderAndroidFiles();
+        renderAndroidPathBar();
+      } catch (e) {
+        document.getElementById('androidFileList').innerHTML = `<div class="empty-state">Error: ${escapeHtml(e.message || String(e))}</div>`;
+      }
+    }
+
+    function renderAndroidPathBar() {
+      const bar = document.getElementById('androidPathBar');
+      const parts = androidPath.split('/').filter(Boolean);
+      let html = '<span class="path-segment" onclick="loadAndroidFolder('/')">Android</span>';
+      let acc = '';
+      for (const p of parts) {
+        acc += '/' + p;
+        html += `<span>/</span><span class="path-segment" onclick="loadAndroidFolder('${acc}')">${escapeHtml(p)}</span>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    function renderAndroidFiles() {
+      const el = document.getElementById('androidFileList');
+      if (!androidFiles.length) { el.innerHTML = '<div class="empty-state">Empty directory</div>'; return; }
+      el.innerHTML = androidFiles.map((f, i) => `
+        <div class="file-item ${selectedAndroid.has(i)?'selected':''}" onclick="selectAndroid(${i},event)" ondblclick="openAndroid(${i})">
+          <div class="col-name"><div class="col-icon">${f.icon}</div><span>${escapeHtml(f.name)}</span></div>
+          <div class="col-size">${f.size}</div>
+          <div class="col-date">${f.date}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectAndroid(index, e) {
+      if (e.ctrlKey || e.metaKey) {
+        selectedAndroid.has(index) ? selectedAndroid.delete(index) : selectedAndroid.add(index);
+      } else {
+        selectedAndroid.clear();
+        selectedAndroid.add(index);
+      }
+      renderAndroidFiles();
+    }
+
+    async function openAndroid(index) {
+      const item = androidFiles[index];
+      if (!item) return;
+      if (item.type === 'folder') {
+        await loadAndroidFolder(pathJoin(androidPath, item.name));
+      }
+    }
+
+    function goUpAndroid() {
+      if (androidPath === '/' || !androidPath) return loadAndroidFolder('/');
+ const parent = getParentPathUnix(androidPath);
+      loadAndroidFolder(parent || '/');
+    }
+
+    function getParentPathUnix(p) {
+      const clean = p.replace(/\/+/g, '');
+      const idx = clean.lastIndexOf('/');
+      if (idx <= 0) return '/';
+      return clean.substring(0, idx) || '/';
+    }
+
+    function pathJoin(a, b) {
+      return (a.replace(/\/+$|\/+$/g, '') + '/' + b.replace(/^\/+/, ''));
+    }
+
+    /* ================= TRANSFERS ================= */
+ async function pushToAndroid() {
+      if (!androidDevice) { alert('Connect a device first.'); return; }
+      const toUpload = Array.from(selectedPC).map(i => pcFiles[i]).filter(f => f && f.type === 'file');
+      if (toUpload.length === 0) { alert('Select files from PC first (Ctrl+click for multi).'); return; }
+
+      showPanel();
+      for (const file of toUpload) {
+ const remoteTarget = pathJoin(androidPath, file.name);
+        const id = `push-${remoteTarget}-${Date.now()}`;
+        addTransfer(id, file.name, file.size, 'up');
+        try {
+          await api.adbPush(androidDevice.id, file.path, remoteTarget);
+          completeTransfer(id);
+        } catch (e) {
+          failTransfer(id, e);
+        }
+      }
+      selectedPC.clear();
+      renderPCFiles();
+      await loadAndroidFolder(androidPath); // refresh remote view
+    }
+
+    async function pullFromAndroid() {
+      if (!androidDevice) { alert('Connect a device first.'); return; }
+      const toPull = Array.from(selectedAndroid).map(i => androidFiles[i]).filter(f => f && f.type === 'file');
+      if (toPull.length === 0) { alert('Select a file from the Android pane first.'); return; }
+
+      const destFolder = pcPath || (await api.getSpecialPath('downloads'));
+      showPanel();
+ for (const file of toPull) {
+        const localTarget = pathJoin(destFolder, file.name); // Note: pathJoin is unix; local needs \\, but we'll let Windows handle it via Electron path logic // Actually use simple concatenation for Windows:
+ const localPath = destFolder.replace(/[\\\/]+$/, '') + '\\' + file.name;
+        const id = `pull-${file.name}-${Date.now()}`;
+        addTransfer(id, file.name, file.size, 'down');
+        try {
+          await api.adbPull(androidDevice.id, pathJoin(androidPath, file.name), localPath);
+          completeTransfer(id);
+        } catch (e) {
+          failTransfer(id, e);
+        }
+      }
+ selectedAndroid.clear();
+      renderAndroidFiles();
+      await loadPCFolder(pcPath);
+    }
+
+    async function refreshFiles() {
+      if (pcPath) await loadPCFolder(pcPath);
+      if (androidDevice) await loadAndroidFolder(androidPath);
+    }
+
+    /* ================= TRANSFER QUEUE ================= */
+ function addTransfer(id, name, sizeText, direction) {
+      const t = {
+        id, name, sizeText, direction,
+        bytesTransferred: 0, bytesTotal: 0,
+        startTime: Date.now(), lastTime: Date.now(), lastBytes: 0, speed: 0,
+        complete: false, failed: false
+      };
+      activeTransfers.set(id, t);
+      renderTransfersPanel();
+      updateBadge();
+    }
+
+    function onTransferProgress(data) {
+      const t = activeTransfers.get(data.id);
+      if (!t) return;
+      t.bytesTransferred = data.bytesTransferred;
+      if (data.bytesTotal) t.bytesTotal = data.bytesTotal;
+
+      const now = Date.now();
+      const dt = (now - t.lastTime) / 1000;
+      if (dt > 0.3) {
+        const db = t.bytesTransferred - t.lastBytes;
+        t.speed = db / dt;
+        t.lastTime = now;
+        t.lastBytes = t.bytesTransferred;
+      }
+
+      // Update global speed label if this is the newest active transfer
+      const speedText = formatSpeed(t.speed);
+      if (!t.complete && !t.failed) document.getElementById('speedValue').textContent = speedText;
+
+      // Header progress bar (show latest active)
+      if (!t.complete && !t.failed && t.bytesTotal > 0) {
+        const pct = Math.min(100, Math.floor((t.bytesTransferred / t.bytesTotal) * 100));
+        document.getElementById('transferProgressBar').style.width = pct + '%';
+      }
+
+      renderTransfersPanel();
+    }
+
+    function completeTransfer(id) {
+      const t = activeTransfers.get(id);
+      if (t) { t.complete = true; t.speed = 0; }
+ document.getElementById('transferProgressBar').style.width = '100%';
+ setTimeout(() => { document.getElementById('transferProgressBar').style.width = '0%'; }, 800);
+      renderTransfersPanel();
+      updateBadge();
+    }
+
+    function failTransfer(id, err) {
+      const t = activeTransfers.get(id);
+      if (t) { t.failed = true; t.error = err; }
+      renderTransfersPanel();
+      updateBadge();
+      console.error(err);
+    }
+
+    function renderTransfersPanel() {
+      const el = document.getElementById('transfersPanel');
+      if (activeTransfers.size === 0) {
+        el.innerHTML = '<div class="empty-state">No active transfers</div>';
+        document.getElementById('transferBadge').style.display = 'none';
+        return;
+      }
+      document.getElementById('transferBadge').style.display = 'inline-block';
+      document.getElementById('transferBadge').textContent = activeTransfers.size;
+
+      const rows = Array.from(activeTransfers.values()).map(t => {
+        const barColor = t.direction === 'up' ? 'var(--accent)' : 'var(--success)';
+        let pct = 0;
+        if (t.bytesTotal > 0) pct = Math.min(100, (t.bytesTransferred / t.bytesTotal) * 100);
+        const state = t.complete ? 'Done' : t.failed ? 'Failed' : `${Math.floor(pct)}%`;
+        const speedText = t.complete ? '' : formatSpeed(t.speed);
+        return `
+          <div class="transfer-row">
+            <div class="transfer-icon">${t.direction==='up'?'⬆':'⬇'}</div>
+            <div class="transfer-details">
+              <div class="transfer-name">${escapeHtml(t.name)}</div>
+              <div class="transfer-bar-bg"><div class="transfer-bar" style="width:${pct}%;background:${barColor}"></div></div>
+            </div>
+            <div class="transfer-meta">${state} • ${t.sizeText}</div>
+            <div class="transfer-speed">${speedText}</div>
+          </div>`;
+      }).join('');
+
+      el.innerHTML = rows;
+    }
+
+    function updateBadge() {
+      const active = Array.from(activeTransfers.values()).filter(t => !t.complete && !t.failed).length;
+      const badge = document.getElementById('transferBadge');
+      if (active > 0) { badge.style.display = 'inline-block'; badge.textContent = active; }
+      else { badge.style.display = 'none'; }
+ }
+
+    function formatSpeed(bytesPerSec) {
+      if (!bytesPerSec || bytesPerSec <= 0) return '0 MB/s';
+      return formatBytes(bytesPerSec) + '/s';
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B','KB','MB','GB','TB'];
+      const i = Math.floor(Math.log(bytes)/Math.log(k));
+      return parseFloat((bytes/Math.pow(k,i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    /* ================= UI HELPERS ================= */
+    function showTransfers() { showPanel(); switchTab(document.querySelector('.panel-tab'), 'transfers'); }
+    function showSettings() { alert('Settings panel scaffold.\nBuild your WinUI dialog here.'); }
+    function showPanel() { document.getElementById('bottomPanel').classList.remove('collapsed'); }
+    function togglePanel() { document.getElementById('bottomPanel').classList.toggle('collapsed'); }
+
+    function switchTab(el, tab) {
+      document.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+ const content = document.getElementById('panelContent');
+      if (tab === 'transfers') {
+        content.innerHTML = '<div id="transfersPanel"></div>';
+        renderTransfersPanel();
+      } else if (tab === 'logs') {
+        content.innerHTML = '<div style="font-size:12px;line-height:1.6;padding:12px;">[System] Ready<br>[ADB] Waiting for device...</div>';
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    /* Window controls (no-op in browser, but kept for completeness) */
+    function minWindow() { /* Electron window controls handled by titleBarOverlay, these are visual only */ }
+    function maxWindow() {}
+    function closeWindow() { window.close(); }
+  </script>
+</body>
+</html>
